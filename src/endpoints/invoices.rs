@@ -7,9 +7,13 @@
  */
 
 
-use axum::{extract::Json, http::StatusCode};
+use super::pdf::create_invoice_pdf;
+use axum::{
+    extract::Json,
+    http::{header, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+};
 use serde::{Deserialize, Serialize};
-
 
 #[derive(Deserialize)]
 pub struct CreateInvoiceRequest
@@ -19,15 +23,14 @@ pub struct CreateInvoiceRequest
 
 
 #[derive(Serialize)]
-pub struct ApiResponse
+struct ApiResponse
 {
     message: String,
 }
 
-
 pub async fn create_invoice(
     Json(request): Json<CreateInvoiceRequest>,
-) -> (StatusCode, Json<ApiResponse>)
+) -> Response
 {
     if request.text.trim().is_empty()
     {
@@ -36,13 +39,21 @@ pub async fn create_invoice(
             Json(ApiResponse {
                 message: "Invoice text must not be empty\n".to_string(),
             }),
-        );
+        ).into_response();
     }
 
+    let pdf_bytes = create_invoice_pdf(&request.text);
+
     (
-        StatusCode::ACCEPTED,
-        Json(ApiResponse {
-            message: format!("Invoice text received ({} characters)\n", request.text.len()),
-        }),
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static("application/pdf")),
+            (
+                header::CONTENT_DISPOSITION,
+                HeaderValue::from_static("attachment; filename=\"invoice.pdf\""),
+            ),
+        ],
+        pdf_bytes,
     )
+        .into_response()
 }

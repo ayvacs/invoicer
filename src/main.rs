@@ -22,12 +22,20 @@ struct Config
     port: u16
 }
 
+macro_rules! logln {
+    ($($arg:tt)*) => {
+        println!(
+            "{} | {}",
+            Local::now().format("%Y-%m-%d %H:%M:%S"),
+            format!($($arg)*)
+        )
+    };
+}
+
 
 async fn log_requests(req: Request, next: Next) -> Response
 {
-    let time = Local::now();
-    println!("{} | Received {} request to {}",
-        time.format("%H:%M:%S"),
+    logln!("Received {} request to {}",
         req.method(),
         req.uri());
     
@@ -61,8 +69,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>>
     let listener = tokio::net::TcpListener::bind(address).await?;
 
     // serve to keep the app running
-    println!("Invoicer web-server is running! :D");
-    println!("Listening at {address}");
+    logln!("Invoicer web-server is running! :D");
+    logln!("Listening at {address}");
     axum::serve(listener, app).await?;
     Ok(())
 }
