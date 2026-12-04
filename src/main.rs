@@ -2,7 +2,7 @@ mod endpoints;
 
 
 use axum::{
-    extract::Request,
+    extract::{DefaultBodyLimit, Request},
     middleware::{self, Next},
     response::Response,
     routing::{get, post},
@@ -61,6 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>>
             get(endpoints::health::health_check))
         .route("/invoices",
             post(endpoints::invoices::create_invoice))
+        .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(middleware::from_fn(log_requests)); // define the logging middleware method!
 
     let host = config.host;
