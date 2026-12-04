@@ -1,15 +1,18 @@
 # invoicer
 
-* install rust w/ [rustup](https://formulae.brew.sh/formula/rustup):
+* Install rust w/ [rustup](https://formulae.brew.sh/formula/rustup):
     ```bash
     brew install rustup
+    rustup install stable
     ```
-* start the server:
+* Start the server:
     ```sh
     cargo run
     ```
 
-The server listens on `http://127.0.0.1:3000`. Stop it with `Ctrl+C`.
+By default, t server listens on `http://127.0.0.1:3000` (but this can be changed in `Config.toml`).
+
+Stop the server with `Ctrl+C`.
 
 ## Try the endpoints
 

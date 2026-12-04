@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 axum = "0.8"
+chrono = "0.4.45"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 toml = "1.2.3"

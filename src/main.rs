@@ -1,11 +1,18 @@
 mod endpoints;
 
 
-use axum::{routing::{get, post}, Router};
+use axum::{
+    extract::Request,
+    middleware::{self, Next},
+    response::Response,
+    routing::{get, post},
+    Router,
+};
 use std::net::SocketAddr;
 use std::net::IpAddr;
 use serde::Deserialize;
 use std::fs;
+use chrono::Local;
 
 
 #[derive(Debug, Deserialize)]
@@ -13,6 +20,19 @@ struct Config
 {
     host: IpAddr,
     port: u16
+}
+
+
+async fn log_requests(req: Request, next: Next) -> Response
+{
+    let time = Local::now();
+    println!("{} | Received {} request to {}",
+        time.format("%H:%M:%S"),
+        req.method(),
+        req.uri());
+    
+    // pass the request to the matching handler
+    next.run(req).await
 }
 
 
@@ -32,7 +52,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>>
         .route("/",
             get(endpoints::health::health_check))
         .route("/invoices",
-            post(endpoints::invoices::create_invoice));
+            post(endpoints::invoices::create_invoice))
+        .layer(middleware::from_fn(log_requests)); // define the logging middleware method!
 
     let host = config.host;
     let port = config.port;
