@@ -1,18 +1,27 @@
-# invoicer
+# Invoicer
 
-* Install rust w/ [rustup](https://formulae.brew.sh/formula/rustup):
-    ```bash
-    brew install rustup
-    rustup install stable
-    ```
-* Start the server:
-    ```sh
-    cargo run
-    ```
+Invoicer is a small HTTP API written in Rust. It takes in invoice details as JSON, and it returns a PDF you can save or download.
 
-By default, the server listens on `http://127.0.0.1:3000` (but this can be changed in `Config.toml`).
+## Why
 
-Stop the server with `Ctrl+C`.
+This project explores how to build a simple service that turns invoice data into a ready-to-share document. It is also a place to learn Rust by building a useful, working application one step at a time.
+
+## What it does
+
+* Accepts structured invoice fields, freeform text, or a combination of both.
+* Creates a PDF with invoice details and line items.
+* Wraps long text and tables across pages.
+* Characters the PDF font cannot display may appear as `?`.
+
+## Run it locally
+
+Install the stable Rust toolchain, [rustup](https://rustup.rs/). Then, from the project folder, start the server:
+
+```sh
+cargo run
+```
+
+By default, the server listens at `http://127.0.0.1:3000`. The address can be changed in `Config.toml`. Stop the server with `Ctrl+C`.
 
 ## Try the endpoints
 
@@ -22,19 +31,51 @@ Check that the server is running:
 curl http://127.0.0.1:3000/
 ```
 
-Create a basic PDF from invoice text. The response is a PDF attachment named
-`invoice.pdf`:
+Create a PDF from structured invoice fields (`from`, `bill_to`, `ship_to`, `invoice_number`, `issue_date`, `due_date`, `po_number`, `status`, `currency`, `items`, `discount`, `tax_rate`, `shipping`, `amount_paid`, `payment_terms`, `payment_instructions`, `notes`, `terms`, `footer`, and optional `text`).
+
+The response is a PDF attachment named `invoice.pdf`.
 
 ```sh
 curl -X POST http://127.0.0.1:3000/invoices \
   -H 'Content-Type: application/json' \
-  -d '{"text":"Invoice for Acme Ltd.\nConsulting: $500"}' \
+  -d '{
+    "invoice_number": "INV-2026-0001",
+    "issue_date": "2026-12-04",
+    "due_date": "2026-12-18",
+    "status": "DUE",
+    "from": {
+      "name": "Example Sender, Inc.",
+      "address": "123 Street St, Suite 456\nSan Francisco, CA 12345",
+      "email": "sender@example.com"
+    },
+    "bill_to": {
+      "name": "Example Recipient, LLC",
+      "address": "789 Road Rd\nSpringfield, IL 54321",
+      "email": "recipient@example.com"
+    },
+    "items": [
+      {"description": "Architecture & API Design", "quantity": 12, "unit": "hrs", "unit_price": 175.00},
+      {"description": "PDF Rendering Upgrade", "quantity": 1, "unit_price": 650.00}
+    ],
+    "tax_rate": 8.25,
+    "payment_terms": "Net 14",
+    "payment_instructions": "ACH Routing: 121000358 | Account: 0019283746",
+    "notes": "Thank you for your business!"
+  }' \
   --output invoice.pdf
 ```
 
-This starter prints the submitted text with a simple `INVOICE` heading. It
-wraps long lines and continues onto additional pages. Characters outside the
-built-in font's supported set are shown as `?`.
+The above `curl` generates the following beautiful PDF:
+
+<img
+    alt="Output PDF"
+    src="private/output.png" />
+
+Meanwhile, the server logs that an endpoint was received while retaining no sensitive information:
+
+<img
+    alt="Server view"
+    src="private/server.png" />
 
 ## Crates used
 
