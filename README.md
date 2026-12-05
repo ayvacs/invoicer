@@ -2,23 +2,17 @@
 
 Invoicer is a small HTTP API written in Rust. It takes in invoice details as JSON, and it returns a PDF you can save or download.
 
-## Why
-
-This project explores how to build a simple service that turns invoice data into a ready-to-share document. It is also a place to learn Rust by building a useful, working application one step at a time.
-
-## What it does
-
 * Accepts structured invoice fields, freeform text, or a combination of both.
 * Creates a PDF with invoice details and line items.
 * Wraps long text and tables across pages.
 * Characters the PDF font cannot display may appear as `?`.
 
-## Run it locally
+## Compile and run
 
-Install the stable Rust toolchain, [rustup](https://rustup.rs/). Then, from the project folder, start the server:
+Install and set up the Rust toolchain, [rustup](https://rustup.rs/). Then, from the project folder, compile and start the server:
 
 ```sh
-cargo run
+just run
 ```
 
 By default, the server listens at `http://127.0.0.1:3000`. The address can be changed in `Config.toml`. Stop the server with `Ctrl+C`.
