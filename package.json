@@ -1,0 +1,30 @@
+{
+    "name": "invoicer",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint"
+    },
+    "dependencies": {
+        "js-yaml": "^5.5.1",
+        "next": "16.5.1",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "swagger-ui-react": "^5.36.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/turbopack": "4.3.3",
+        "@types/js-yaml": "^4.0.9",
+        "@types/node": "^20",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "@types/swagger-ui-react": "^5.18.0",
+        "eslint": "^10",
+        "eslint-config-next": "16.5.1",
+        "tailwindcss": "4.3.3",
+        "typescript": "^5"
+    }
+}

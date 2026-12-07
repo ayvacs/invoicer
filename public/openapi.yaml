@@ -1,0 +1,419 @@
+openapi: 3.0.3
+info:
+  title: Invoicer API
+  version: 0.1.0
+  description: |
+    Invoicer is a small HTTP API written in Rust. It accepts structured invoice
+    fields, freeform text, or a combination of both, and returns either a
+    generated PDF invoice or calculated JSON totals.
+
+    Requests are limited to 10 MiB (`10485760` bytes).
+servers:
+  - url: http://127.0.0.1:3000
+    description: Default local server (configured in Config.toml)
+tags:
+  - name: Health
+    description: Server health check
+  - name: Invoices
+    description: Invoice PDF generation and total calculation
+paths:
+  /:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check that the invoice server is running.
+      operationId: healthCheck
+      responses:
+        "200":
+          description: Server is running
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: "Invoice server is running\n"
+  /invoices:
+    post:
+      tags:
+        - Invoices
+      summary: Create an invoice PDF
+      description: |
+        Generates a PDF invoice from structured invoice fields, freeform text,
+        or a combination of both. At least one content field (`text`, `items`,
+        `from`, `bill_to`, `ship_to`, `invoice_number`, `notes`, `terms`,
+        `payment_instructions`, `subtotal`, or `total`) must be non-empty.
+      operationId: createInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+            examples:
+              structured:
+                summary: Structured invoice
+                value:
+                  invoice_number: INV-2026-0001
+                  issue_date: "2026-12-04"
+                  due_date: "2026-12-18"
+                  status: DUE
+                  from:
+                    name: Example Sender, Inc.
+                    address: "123 Street St, Suite 456\nSan Francisco, CA 12345"
+                    email: sender@example.com
+                  bill_to:
+                    name: Example Recipient, LLC
+                    address: "789 Road Rd\nSpringfield, IL 54321"
+                    email: recipient@example.com
+                  items:
+                    - description: Architecture & API Design
+                      quantity: 12
+                      unit: hrs
+                      unit_price: 175.0
+                    - description: PDF Rendering Upgrade
+                      quantity: 1
+                      unit_price: 650.0
+                  tax_rate: 8.25
+                  payment_terms: Net 14
+                  payment_instructions: "ACH Routing: 121000358 | Account: 0019283746"
+                  notes: Thank you for your business!
+              freeform:
+                summary: Freeform text invoice
+                value:
+                  title: INVOICE
+                  text: "Consulting services for December 2026\nTotal due: $1,500.00"
+      responses:
+        "200":
+          description: Generated PDF invoice
+          headers:
+            Content-Disposition:
+              description: Attachment filename for the generated PDF
+              schema:
+                type: string
+                example: attachment; filename="invoice.pdf"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Empty or invalid invoice request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+              example:
+                message: "Invoice request must include text, line items, or invoice details\n"
+        "413":
+          description: Request body exceeds the 10 MiB limit
+  /invoices/calculate:
+    post:
+      tags:
+        - Invoices
+      summary: Calculate invoice totals
+      description: |
+        Calculates and returns resolved line items, subtotal, discount, taxable
+        base, tax, shipping, total, amount paid, and balance due as JSON
+        (rounded to cents) without generating a PDF.
+      operationId: calculateInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+            example:
+              items:
+                - description: Architecture & API Design
+                  quantity: 12
+                  unit: hrs
+                  unit_price: 175.0
+                - description: PDF Rendering Upgrade
+                  quantity: 1
+                  unit_price: 650.0
+              tax_rate: 8.25
+      responses:
+        "200":
+          description: Calculated invoice totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceTotals"
+              example:
+                currency: $
+                items:
+                  - description: Architecture & API Design
+                    quantity: 12.0
+                    unit: hrs
+                    unit_price: 175.0
+                    amount: 2100.0
+                  - description: PDF Rendering Upgrade
+                    quantity: 1.0
+                    unit_price: 650.0
+                    amount: 650.0
+                subtotal: 2750.0
+                discount: 0.0
+                taxable_base: 2750.0
+                tax_label: Tax
+                tax_rate: 8.25
+                tax_amount: 226.88
+                shipping: 0.0
+                total: 2976.88
+                amount_paid: 0.0
+                balance_due: 2976.88
+        "400":
+          description: Empty or invalid invoice request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+              example:
+                message: "Invoice request must include text, line items, or invoice details\n"
+        "413":
+          description: Request body exceeds the 10 MiB limit
+components:
+  schemas:
+    CreateInvoiceRequest:
+      type: object
+      description: |
+        Invoice payload supporting structured fields, freeform text, or both.
+        All fields are optional at deserialization time, but at least one
+        content field must be non-empty.
+      properties:
+        text:
+          type: string
+          nullable: true
+          description: Freeform invoice text (supported standalone or alongside structured fields).
+        title:
+          type: string
+          nullable: true
+          description: Document heading (defaults to `"INVOICE"` in PDF output).
+        invoice_number:
+          type: string
+          nullable: true
+        issue_date:
+          type: string
+          nullable: true
+          description: Invoice issue date. Also accepts the JSON alias `date`.
+        due_date:
+          type: string
+          nullable: true
+        po_number:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+          description: Currency symbol or code (defaults to `"$"`).
+        from:
+          $ref: "#/components/schemas/PartyInput"
+          description: Sender / seller information. Also accepts the JSON alias `seller`.
+        bill_to:
+          $ref: "#/components/schemas/PartyInput"
+          description: Recipient / client billing information. Also accepts the JSON alias `client`.
+        ship_to:
+          $ref: "#/components/schemas/PartyInput"
+          description: Optional shipping information.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineItem"
+          description: Line items table.
+        subtotal:
+          type: number
+          format: double
+          nullable: true
+          description: Overrides the computed sum of line item amounts.
+        discount:
+          type: number
+          format: double
+          nullable: true
+          description: Fixed discount amount. Takes precedence over `discount_percent`.
+        discount_percent:
+          type: number
+          format: double
+          nullable: true
+          description: Percentage discount applied to `subtotal` when `discount` is omitted.
+        tax_rate:
+          type: number
+          format: double
+          nullable: true
+          description: Tax percentage applied to `taxable_base` when `tax_amount` is omitted.
+        tax_label:
+          type: string
+          nullable: true
+          description: Label for the tax line (defaults to `"Tax"`).
+        tax_amount:
+          type: number
+          format: double
+          nullable: true
+          description: Fixed tax amount. Takes precedence over `tax_rate`.
+        shipping:
+          type: number
+          format: double
+          nullable: true
+        amount_paid:
+          type: number
+          format: double
+          nullable: true
+        total:
+          type: number
+          format: double
+          nullable: true
+          description: Overrides `taxable_base + tax_amount + shipping`.
+        payment_terms:
+          type: string
+          nullable: true
+        payment_instructions:
+          type: string
+          nullable: true
+          description: Payment instructions. Also accepts the JSON alias `payment_details`.
+        notes:
+          type: string
+          nullable: true
+        terms:
+          type: string
+          nullable: true
+          description: Terms and conditions. Also accepts the JSON alias `terms_and_conditions`.
+        footer:
+          type: string
+          nullable: true
+    PartyInput:
+      oneOf:
+        - type: string
+          description: Freeform multi-line party text.
+        - $ref: "#/components/schemas/PartyDetails"
+    PartyDetails:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        website:
+          type: string
+          nullable: true
+        tax_id:
+          type: string
+          nullable: true
+    LineItem:
+      type: object
+      properties:
+        description:
+          type: string
+          default: ""
+        details:
+          type: string
+          nullable: true
+        quantity:
+          type: number
+          format: double
+          nullable: true
+          description: Defaults to `1.0` when omitted.
+        unit:
+          type: string
+          nullable: true
+        unit_price:
+          type: number
+          format: double
+          nullable: true
+          description: Derived from `amount / quantity` if `amount` is provided; otherwise `0.0`.
+        amount:
+          type: number
+          format: double
+          nullable: true
+          description: Defaults to `quantity * unit_price` when omitted.
+    ResolvedLineItem:
+      type: object
+      required:
+        - description
+        - quantity
+        - unit_price
+        - amount
+      properties:
+        description:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+          description: Omitted if blank or not provided.
+        unit_price:
+          type: number
+          format: double
+        amount:
+          type: number
+          format: double
+    InvoiceTotals:
+      type: object
+      required:
+        - currency
+        - items
+        - subtotal
+        - discount
+        - taxable_base
+        - tax_label
+        - tax_amount
+        - shipping
+        - total
+        - amount_paid
+        - balance_due
+      properties:
+        currency:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResolvedLineItem"
+        subtotal:
+          type: number
+          format: double
+        discount:
+          type: number
+          format: double
+        taxable_base:
+          type: number
+          format: double
+        tax_label:
+          type: string
+        tax_rate:
+          type: number
+          format: double
+          description: Omitted if not provided in the request.
+        tax_amount:
+          type: number
+          format: double
+        shipping:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        amount_paid:
+          type: number
+          format: double
+        balance_due:
+          type: number
+          format: double
+    ApiErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
