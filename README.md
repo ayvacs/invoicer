@@ -1,9 +1,9 @@
 <div align="center">
     <h1>Invoicer</h1>
-    <h3
+    <h3>
         <a
             target="_blank"
-            href="ayvacs.com/invoicer/"
+            href="https://ayvacs.com/invoicer/"
         >🔗 OpenAPI Documentation</a>
     </h3>
     <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/ayvacs/invoicer/deploy.yml">
