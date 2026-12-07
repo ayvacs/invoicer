@@ -3,7 +3,9 @@
  * Generates styled, multi-page invoice PDFs from structured or freeform requests.
  */
 
-use super::invoices::{CreateInvoiceRequest, LineItem, PartyInput};
+use super::invoices::{
+    calculate_totals, resolve_line_item, CreateInvoiceRequest, LineItem, PartyInput,
+};
 use printpdf::{
     BuiltinFont, Color, Line, LinePoint, Mm, Op, PaintMode, PdfDocument, PdfFontHandle, PdfPage,
     PdfSaveOptions, Point, Pt, Rect, Rgb, TextItem, WindingOrder,
@@ -556,22 +558,13 @@ fn render_items_table(builder: &mut PdfBuilder, items: &[LineItem], currency: &s
             text_y -= 4.0;
         }
 
-        let qty = item.quantity.unwrap_or(1.0);
-        let unit_price = item.unit_price.unwrap_or_else(|| {
-            if let Some(amt) = item.amount {
-                if qty.abs() > 1e-9 {
-                    amt / qty
-                } else {
-                    amt
-                }
-            } else {
-                0.0
-            }
-        });
-        let amount = item.amount.unwrap_or(qty * unit_price);
+        let resolved = resolve_line_item(item);
+        let qty = resolved.quantity;
+        let unit_price = resolved.unit_price;
+        let amount = resolved.amount;
 
-        let qty_str = match item.unit.as_deref().filter(|s| !s.trim().is_empty()) {
-            Some(unit) => format!("{} {}", format_quantity(qty), unit.trim()),
+        let qty_str = match resolved.unit {
+            Some(unit) => format!("{} {}", format_quantity(qty), unit),
             None => format_quantity(qty),
         };
         let price_str = format_money(unit_price, currency);
@@ -614,37 +607,14 @@ fn should_render_totals(req: &CreateInvoiceRequest) -> bool {
 }
 
 fn render_totals(builder: &mut PdfBuilder, req: &CreateInvoiceRequest, currency: &str) {
-    let computed_subtotal: f64 = req
-        .items
-        .iter()
-        .map(|item| {
-            let qty = item.quantity.unwrap_or(1.0);
-            let unit_price = item.unit_price.unwrap_or(0.0);
-            item.amount.unwrap_or(qty * unit_price)
-        })
-        .sum();
-
-    let subtotal = req.subtotal.unwrap_or(computed_subtotal);
-
-    let discount_val = req.discount.unwrap_or_else(|| {
-        req.discount_percent
-            .map(|pct| subtotal * pct / 100.0)
-            .unwrap_or(0.0)
-    });
-
-    let taxable_base = (subtotal - discount_val).max(0.0);
-    let tax_val = req.tax_amount.unwrap_or_else(|| {
-        req.tax_rate
-            .map(|rate| taxable_base * rate / 100.0)
-            .unwrap_or(0.0)
-    });
-
-    let shipping_val = req.shipping.unwrap_or(0.0);
-    let total_val = req
-        .total
-        .unwrap_or(taxable_base + tax_val + shipping_val);
-    let paid_val = req.amount_paid.unwrap_or(0.0);
-    let balance_due = total_val - paid_val;
+    let totals = calculate_totals(req);
+    let subtotal = totals.subtotal;
+    let discount_val = totals.discount;
+    let tax_val = totals.tax_amount;
+    let shipping_val = totals.shipping;
+    let total_val = totals.total;
+    let paid_val = totals.amount_paid;
+    let balance_due = totals.balance_due;
 
     let mut rows: Vec<(String, String)> = Vec::new();
     rows.push(("Subtotal".to_string(), format_money(subtotal, currency)));

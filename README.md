@@ -71,6 +71,53 @@ Meanwhile, the server logs that an endpoint was received while retaining no sens
     alt="Server view"
     src="private/server.png" />
 
+Calculate and preview invoice totals as JSON without generating a PDF. This accepts the same request fields as `POST /invoices` and returns resolved line items, subtotal, discount, taxable base, tax, shipping, total, amount paid, and balance due:
+
+```sh
+curl -X POST http://127.0.0.1:3000/invoices/calculate \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "items": [
+      {"description": "Architecture & API Design", "quantity": 12, "unit": "hrs", "unit_price": 175.00},
+      {"description": "PDF Rendering Upgrade", "quantity": 1, "unit_price": 650.00}
+    ],
+    "tax_rate": 8.25
+  }'
+```
+
+Example JSON response:
+
+```json
+{
+  "currency": "$",
+  "items": [
+    {
+      "description": "Architecture & API Design",
+      "quantity": 12.0,
+      "unit": "hrs",
+      "unit_price": 175.0,
+      "amount": 2100.0
+    },
+    {
+      "description": "PDF Rendering Upgrade",
+      "quantity": 1.0,
+      "unit_price": 650.0,
+      "amount": 650.0
+    }
+  ],
+  "subtotal": 2750.0,
+  "discount": 0.0,
+  "taxable_base": 2750.0,
+  "tax_label": "Tax",
+  "tax_rate": 8.25,
+  "tax_amount": 226.88,
+  "shipping": 0.0,
+  "total": 2976.88,
+  "amount_paid": 0.0,
+  "balance_due": 2976.88
+}
+```
+
 ## Crates used
 
 - **Axum** maps HTTP routes to handler functions.

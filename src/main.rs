@@ -61,6 +61,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>>
             get(endpoints::health::health_check))
         .route("/invoices",
             post(endpoints::invoices::create_invoice))
+        .route("/invoices/calculate",
+            post(endpoints::invoices::calculate_invoice))
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(middleware::from_fn(log_requests)); // define the logging middleware method!
 
